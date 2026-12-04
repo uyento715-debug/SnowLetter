@@ -38,7 +38,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.22;
 host.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -49,8 +49,8 @@ controls.target.set(0, 3.15, 0); controls.autoRotate = true; controls.autoRotate
 renderer.domElement.addEventListener("pointerdown", () => { controls.autoRotate = false; });
 renderer.domElement.addEventListener("pointerup", () => { window.setTimeout(() => { controls.autoRotate = true; }, 6500); });
 
-scene.add(new THREE.HemisphereLight(0xc5dcff, 0x1a281e, 1.45));
-const key = new THREE.DirectionalLight(0xffe4b2, 2.8); key.position.set(-5, 10, 7); key.castShadow = true; scene.add(key);
+scene.add(new THREE.HemisphereLight(0xdceaff, 0x24392d, 1.9));
+const key = new THREE.DirectionalLight(0xffedc8, 3.35); key.position.set(-5, 10, 7); key.castShadow = true; scene.add(key);
 const fill = new THREE.PointLight(0x75baff, 17, 22); fill.position.set(5, 4, -4); scene.add(fill);
 const warm = new THREE.PointLight(0xffc96e, 23, 16); warm.position.set(0, 5, 3); scene.add(warm);
 
@@ -59,22 +59,67 @@ const greens = [0x0c5038,0x126743,0x19774d,0x0b4632].map(c => new THREE.MeshStan
 const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.2,.31,1.5,12), new THREE.MeshStandardMaterial({color:0x62401f,roughness:1}));
 trunk.position.y=.75; trunk.castShadow=true; tree.add(trunk);
 
-// Bough layers: overlapping branches and foliage clusters create a fuller silhouette.
-for (let layer=0; layer<8; layer++) {
-  const y=1.15+layer*.62, radius=2.5-layer*.29, branchCount=13;
-  for(let j=0;j<branchCount;j++){
-    const a=j/branchCount*Math.PI*2+layer*.19;
-    const length=radius*(.86+Math.random()*.12);
-    const branch=new THREE.Group(); branch.position.set(Math.cos(a)*.12,y,Math.sin(a)*.12); branch.rotation.y=-a;
-    const limb=new THREE.Mesh(new THREE.ConeGeometry(length*.34,1.05-layer*.035,5),greens[(j+layer)%greens.length]);
-    limb.rotation.z=Math.PI/2; limb.position.set(length*.34,-.16,0); limb.castShadow=true; branch.add(limb);
-    for(let k=0;k<4;k++){
-      const leaf=new THREE.Mesh(new THREE.ConeGeometry(.24,.68,5),greens[(j+k+layer)%greens.length]);
-      leaf.position.set(length*(.48+k*.105),-.22-k*.055,0); leaf.rotation.z=Math.PI*.78; branch.add(leaf);
-    }
+// Realistic fir silhouette: layered boughs with thousands of individual needle meshes.
+// InstancedMesh keeps the detailed foliage lightweight enough for desktop and mobile.
+const needleGeometry = new THREE.ConeGeometry(.018, .34, 5, 1);
+needleGeometry.translate(0, .17, 0);
+const needleMaterial = new THREE.MeshStandardMaterial({
+  color: 0xffffff, vertexColors: true, roughness: .72, metalness: .02
+});
+const needleCount = 8 * 18 * 58;
+const needles = new THREE.InstancedMesh(needleGeometry, needleMaterial, needleCount);
+needles.castShadow = true;
+needles.receiveShadow = true;
+const dummy = new THREE.Object3D();
+const needlePalette = [new THREE.Color(0x0b4b35), new THREE.Color(0x126b48), new THREE.Color(0x1b8053), new THREE.Color(0x27764d), new THREE.Color(0x0a3d2d)];
+let needleIndex = 0;
+for (let layer = 0; layer < 8; layer++) {
+  const y = 1.18 + layer * .61;
+  const radius = 2.55 - layer * .285;
+  const branchCount = 18;
+  for (let j = 0; j < branchCount; j++) {
+    const angle = j / branchCount * Math.PI * 2 + layer * .17;
+    const outward = new THREE.Vector3(Math.cos(angle), -.12, Math.sin(angle)).normalize();
+    const startPoint = new THREE.Vector3(Math.cos(angle) * .12, y, Math.sin(angle) * .12);
+    const branchLength = radius * (.91 + Math.random() * .06);
+    const endPoint = startPoint.clone().add(outward.clone().multiplyScalar(branchLength));
+    // A fine woody branch under each spray of needles.
+    const branchVector = endPoint.clone().sub(startPoint);
+    const branch = new THREE.Mesh(
+      new THREE.CylinderGeometry(.025, .055, branchVector.length(), 6),
+      new THREE.MeshStandardMaterial({ color: 0x49351f, roughness: .95 })
+    );
+    branch.position.copy(startPoint).add(endPoint).multiplyScalar(.5);
+    branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), branchVector.clone().normalize());
+    branch.castShadow = true;
     tree.add(branch);
+
+    // Needle sprays are arranged along each bough, pointing outward and slightly downward.
+    for (let k = 0; k < 58; k++) {
+      const along = .12 + Math.random() * .86;
+      const center = startPoint.clone().lerp(endPoint, along);
+      const side = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
+      center.addScaledVector(side, (Math.random() - .5) * .19);
+      center.y += (Math.random() - .5) * .16;
+      const direction = outward.clone()
+        .add(new THREE.Vector3((Math.random() - .5) * .72, -.25 - Math.random() * .55, (Math.random() - .5) * .72))
+        .normalize();
+      const needleLength = .72 + Math.random() * .62;
+      dummy.position.copy(center);
+      dummy.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction);
+      dummy.rotateY(Math.random() * Math.PI * 2);
+      dummy.scale.setScalar(needleLength);
+      dummy.updateMatrix();
+      needles.setMatrixAt(needleIndex, dummy.matrix);
+      needles.setColorAt(needleIndex, needlePalette[Math.floor(Math.random() * needlePalette.length)]);
+      needleIndex++;
+    }
   }
 }
+needles.count = needleIndex;
+needles.instanceMatrix.needsUpdate = true;
+if (needles.instanceColor) needles.instanceColor.needsUpdate = true;
+tree.add(needles);
 
 const starShape=new THREE.Shape();
 for(let i=0;i<10;i++){const r=i%2===0?.55:.25,a=Math.PI/2+i*Math.PI/5,x=Math.cos(a)*r,y=Math.sin(a)*r;i===0?starShape.moveTo(x,y):starShape.lineTo(x,y);}
@@ -88,8 +133,18 @@ const spiralPoints=[];
 for(let i=0;i<240;i++){const t=i/239,a=t*Math.PI*2*5,r=2.48*(1-t)+.18;spiralPoints.push(new THREE.Vector3(Math.cos(a)*r,1.2+t*4.9,Math.sin(a)*r));}
 tree.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(spiralPoints),480,.016,5,false),new THREE.MeshStandardMaterial({color:0xd5ad60,metalness:.8,roughness:.3,emissive:0x5c3a0d,emissiveIntensity:.35})));
 const bulbs=[];
-const bulbMat=new THREE.MeshBasicMaterial({color:0xffe5a4});
-for(let i=0;i<115;i++){const p=spiralPoints[Math.round(i/114*239)],b=new THREE.Mesh(new THREE.SphereGeometry(.038,8,8),bulbMat);b.position.copy(p);tree.add(b);bulbs.push(b);}
+const bulbMaterials = [
+  new THREE.MeshStandardMaterial({color:0xfff7df, emissive:0xfff0c7, emissiveIntensity:2.5, roughness:.18}),
+  new THREE.MeshStandardMaterial({color:0xffd477, emissive:0xffbd4b, emissiveIntensity:2.25, roughness:.2})
+];
+const bulbGeometry = new THREE.SphereGeometry(.045, 12, 10);
+const bulbGlowLights=[];
+for(let i=0;i<240;i++){
+  const p=spiralPoints[Math.round(i/239*239)];
+  const b=new THREE.Mesh(bulbGeometry,bulbMaterials[i%2]);
+  b.position.copy(p); b.userData.phase=Math.random()*Math.PI*2; tree.add(b); bulbs.push(b);
+  if(i%14===0){const glow=new THREE.PointLight(i%2?0xffc96a:0xfff1d4,2.1,1.65);glow.position.copy(p);tree.add(glow);bulbGlowLights.push(glow);}
+}
 
 // Ornaments.
 const ornamentMats=[0xb91f32,0xd8b66e,0x0c684d,0xf1eadc,0x986a28].map(c=>new THREE.MeshStandardMaterial({color:c,metalness:.72,roughness:.2}));
@@ -264,17 +319,18 @@ const melody=[659.25,659.25,659.25,0,659.25,659.25,659.25,0,659.25,783.99,523.25
 const bass=[130.81,0,164.81,0,196,0,164.81,0];
 function chime(freq,when,duration=.42,volume=.045){if(!freq)return;const o=audioContext.createOscillator(),g=audioContext.createGain(),overtone=audioContext.createOscillator(),og=audioContext.createGain();o.type="sine";o.frequency.value=freq;overtone.type="triangle";overtone.frequency.value=freq*2.01;g.gain.setValueAtTime(.0001,when);g.gain.exponentialRampToValueAtTime(volume,when+.018);g.gain.exponentialRampToValueAtTime(.0001,when+duration);og.gain.setValueAtTime(.0001,when);og.gain.exponentialRampToValueAtTime(volume*.22,when+.02);og.gain.exponentialRampToValueAtTime(.0001,when+duration*.72);o.connect(g);overtone.connect(og);g.connect(masterGain);og.connect(masterGain);o.start(when);overtone.start(when);o.stop(when+duration+.03);overtone.stop(when+duration+.03);}
 function startMusic(){audioContext=new (window.AudioContext||window.webkitAudioContext)();masterGain=audioContext.createGain();masterGain.gain.value=.55;masterGain.connect(audioContext.destination);let step=0;musicTimer=window.setInterval(()=>{if(!musicEnabled)return;const now=audioContext.currentTime;chime(melody[step%melody.length],now,.48,.052);if(step%4===0){chime(melody[step%melody.length]*.5,now,.8,.018);chime(bass[(step/4|0)%bass.length],now,.7,.025);}if(step%2===1)chime(melody[step%melody.length]*2,now+.12,.28,.018);step++;},360);}
-$("musicBtn").addEventListener("click",async()=>{if(!audioContext){musicEnabled=true;startMusic();}else musicEnabled=!musicEnabled;if(audioContext.state==="suspended")await audioContext.resume();masterGain.gain.setTargetAtTime(musicEnabled?.55:0,audioContext.currentTime,.12);$("musicBtn").classList.toggle("active",musicEnabled);toast(musicEnabled?"Đã bật nhạc Giáng sinh Snowletter ♫":"Đã tắt nhạc");});
+$("musicBtn").addEventListener("click",async()=>{if(!audioContext){musicEnabled=true;startMusic();}else musicEnabled=!musicEnabled;if(audioContext.state==="suspended")await audioContext.resume();masterGain.gain.setTargetAtTime(musicEnabled ? 0.55 : 0,audioContext.currentTime,.12);$("musicBtn").classList.toggle("active",musicEnabled);toast(musicEnabled?"Đã bật nhạc Giáng sinh Snowletter ♫":"Đã tắt nhạc");});
 
 const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);const t=clock.getElapsedTime();controls.update();
-  bulbs.forEach((b,i)=>b.scale.setScalar(.72+.28*Math.sin(t*2+i*.65)));
+  bulbs.forEach((b,i)=>{const pulse=.78+.34*(.5+.5*Math.sin(t*2.8+b.userData.phase));b.scale.setScalar(pulse);});
+  bulbGlowLights.forEach((light,i)=>{light.intensity=1.25+1.5*(.5+.5*Math.sin(t*2.6+i*1.7));});
   bows.forEach((b,i)=>b.rotation.z=Math.sin(t*.8+i)*.025);
   cards.forEach(c=>c.rotation.z=Math.sin(t*1.1+c.userData.phase)*.025);
   const p=snowGeo.attributes.position.array;
   for(let i=0;i<snowCount;i++){p[i*3+1]-=snowSpeed[i];p[i*3]+=.0018*Math.sin(t+i);if(p[i*3+1]<-.4){p[i*3+1]=11.5;p[i*3]=(Math.random()-.5)*13;}}
-  snowGeo.attributes.position.needsUpdate=true;star.rotation.y=Math.sin(t*.5)*.12;starLight.intensity=25+Math.sin(t*2)*4;
+  snowGeo.attributes.position.needsUpdate=true;star.rotation.y=Math.sin(t*.5)*.12;starLight.intensity=34+Math.sin(t*2.2)*8;
   decorationGroup.children.forEach((g,i)=>{if(g.userData.sparkle)g.rotation.y=Math.sin(t*1.2+i)*.035;});
   renderer.render(scene,camera);
 }
