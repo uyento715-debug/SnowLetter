@@ -42,6 +42,14 @@
     <p class="subtitle">Gửi một lời chúc nhỏ, để mùa đông thêm ấm áp.</p>
   </main>
 
+  <div class="season-switch" aria-label="Chọn mùa">
+    <span id="seasonLabel">Mùa đông</span>
+    <button data-season="spring" aria-label="Mùa xuân" title="Mùa xuân">🌸</button>
+    <button data-season="summer" aria-label="Mùa hè" title="Mùa hè">☀</button>
+    <button data-season="autumn" aria-label="Mùa thu" title="Mùa thu">🍂</button>
+    <button data-season="winter" class="selected" aria-label="Mùa đông" title="Mùa đông">❄</button>
+  </div>
+
   <div class="bottom">
     <div class="bottom-actions">
       <button class="gold-button" id="writeBtn"><span>✦</span> GỬI MỘT LÁ THƯ</button>
@@ -79,19 +87,35 @@
   </div>
 
   <div class="modal-backdrop" id="writeDialog" aria-hidden="true">
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="writeTitle">
+    <section class="modal write-modal" role="dialog" aria-modal="true" aria-labelledby="writeTitle">
       <button class="close" data-close="writeDialog" aria-label="Đóng">×</button>
-      <p class="modal-kicker">A LITTLE NOTE FOR THE SEASON</p>
-      <h2 id="writeTitle">Gửi một lá thư</h2>
-      <p class="modal-intro">Viết lời chúc hoặc điều ước bạn muốn gửi đến mọi người trong mùa Giáng sinh này.</p>
-      <form id="wishForm">
-        <label for="sender">Tên hoặc biệt danh</label>
-        <input id="sender" name="sender" maxlength="40" autocomplete="nickname" placeholder="Tên của bạn..." required>
-        <label for="message">Lời nhắn</label>
-        <textarea id="message" name="message" maxlength="500" rows="5" placeholder="Mong rằng mùa Giáng sinh này..." required></textarea>
-        <div class="form-bottom">
-          <small>Lá thư sẽ hiển thị công khai trên cây thông.</small>
-          <button class="gold-button small" id="sendBtn" type="submit">Treo thư lên cây ✧</button>
+      <div class="write-heading"><div><p class="modal-kicker">NOËL 2026 · A LITTLE NOTE FOR THE SEASON</p><h2 id="writeTitle">Gửi Thiệp Lên Cây Thông</h2><p class="modal-intro">Chọn mẫu thiệp nghệ thuật & viết lời chúc ẩn danh</p></div></div>
+      <form id="wishForm" class="wish-layout">
+        <div class="wish-preview-column">
+          <div class="wish-preview" id="wishPreview">
+            <div class="preview-top"><span>NOËL 2026</span><span>✦</span></div>
+            <div class="preview-center"><span class="preview-to" id="previewTo">GỬI NHỮNG TÂM HỒN ĐỒNG ĐIỆU</span><i></i><p id="previewMessage">Chúc bạn một mùa Giáng Sinh an lành, ấm áp và rực rỡ như ánh sao đêm nay.</p></div>
+            <div class="preview-bottom"><span id="previewFrom">— Người gửi ẩn danh</span><span>Snowletter</span></div>
+          </div>
+          <small class="preview-caption">Xem trước mẫu thiệp thực tế khi treo lên cây</small>
+        </div>
+        <div class="wish-fields">
+          <label>Mẫu thiết kế thiệp (6 mẫu)</label>
+          <div class="theme-choices">
+            <button type="button" class="theme-choice active" data-theme="champagne"><i></i> Vàng Champagne</button>
+            <button type="button" class="theme-choice" data-theme="emerald"><i></i> Ngọc Lục Bảo</button>
+            <button type="button" class="theme-choice" data-theme="midnight"><i></i> Đêm Sao</button>
+            <button type="button" class="theme-choice" data-theme="berry"><i></i> Sáp Niệm Đỏ</button>
+            <button type="button" class="theme-choice" data-theme="snow"><i></i> Sứ Tuyết</button>
+            <button type="button" class="theme-choice" data-theme="rose"><i></i> Hồng Thạch Anh</button>
+          </div>
+          <label for="recipient">Gửi đến (tùy chọn)</label>
+          <input id="recipient" name="recipient" maxlength="50" placeholder="VD: Mọi người, Bạn thân, Cậu...">
+          <div id="senderField" class="sender-field" hidden><label for="sender">Tên người gửi</label><input id="sender" name="sender" maxlength="40" placeholder="Tên hoặc biệt danh của bạn..."></div>
+          <label for="message">Lời chúc Giáng Sinh <span class="char-count"><b id="messageCount">0</b> / 220 ký tự</span></label>
+          <textarea id="message" name="message" maxlength="220" rows="4" placeholder="Viết điều ước hoặc lời chúc ấm áp của bạn..." required></textarea>
+          <label class="anonymous-toggle"><input id="anonymous" type="checkbox" checked><span>Gửi hoàn toàn ẩn danh</span><b>✧</b></label>
+          <div class="wish-submit"><button class="gold-button small" id="sendBtn" type="submit">✧ Treo Thiệp Lên Cây Thông</button></div>
         </div>
       </form>
     </section>
