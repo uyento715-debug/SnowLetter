@@ -255,7 +255,7 @@ $("wishForm").addEventListener("submit",async e=>{
   btn.disabled=false;btn.textContent="Treo thư lên cây ✧";
   if(error){console.error(error);toast("Chưa gửi được thư. Hãy kiểm tra quyền bảng wishes.");return;}
   $("wishForm").reset();closeDialog("writeDialog");toast("Lá thư đã được treo lên cây. Cảm ơn bạn!");await loadWishes();
-}});
+});
 
 /* Original Christmas-inspired instrumental: sleigh-bell-like chimes and warm harmony.
    It is an original synthesized tune, not a recording or copy of a commercial song. */
